@@ -9,6 +9,10 @@ if ( ! function_exists( 'postgresql_make_db_current_silent' ) ) {
 	/**
 	 * Create WordPress database tables for PostgreSQL.
 	 *
+	 * Uses IF NOT EXISTS on tables and secondary indexes so overlapping scopes
+	 * (such as 'all' followed by 'global') and repeated calls are idempotent.
+	 *
+	 * @param string $tables Schema scope passed to wp_get_db_schema() ('all', 'global', etc.).
 	 * @return bool True when schema installation succeeds.
 	 */
 	function postgresql_make_db_current_silent( $tables = 'all' ) {
@@ -18,6 +22,7 @@ if ( ! function_exists( 'postgresql_make_db_current_silent' ) ) {
 
 		$translator = new WP_PostgreSQL_Create_Table_Translator();
 		$schema     = 'all' === $tables ? wp_get_db_schema() : wp_get_db_schema( $tables );
+		$schema     = preg_replace( '/(^|\n)(\s*)CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/i', '$1$2CREATE TABLE IF NOT EXISTS ', $schema );
 		$statements = $wpdb->dbh instanceof WP_PostgreSQL_Driver
 			? $translator->extract_create_table_statements( $schema )
 			: $translator->translate_schema( $schema );
